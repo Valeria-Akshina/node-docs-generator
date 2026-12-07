@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Экспорт документов — PDF и Excel</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 960px; margin: 32px auto; padding: 0 16px; color: #111827; }
+    h1 { font-size: 22px; margin-bottom: 20px; }
+    .toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 20px; padding: 14px; background: #f3f4f6; border-radius: 8px; }
+    select, button { padding: 8px 14px; font-size: 14px; border-radius: 6px; border: 1px solid #d1d5db; cursor: pointer; }
+    .btn-excel { background: #15803d; color: #fff; border: none; font-weight: 600; margin-left: auto; }
+    .btn-excel:hover { background: #166534; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid #e5e7eb; text-align: left; font-size: 14px; }
+    th { background: #1f2937; color: #fff; }
+    .actions { display: flex; gap: 8px; }
+    .btn-link { text-decoration: none; padding: 6px 10px; border-radius: 5px; font-size: 13px; border: 1px solid #d1d5db; color: #111827; background: #fff; }
+    .btn-link:hover { background: #f9fafb; }
+    .btn-primary { background: #2563eb; color: #fff; border-color: #2563eb; }
+    .btn-primary:hover { background: #1d4ed8; }
+  </style>
+</head>
+<body>
+  <h1>Система генерации накладных (PDF) и отчётов (Excel)</h1>
+
+  <div class="toolbar">
+    <label for="statusFilter"><strong>Статус заказа:</strong></label>
+    <select id="statusFilter">
+      <option value="">Все заказы</option>
+      <option value="new">Новые (new)</option>
+      <option value="paid">Оплаченные (paid)</option>
+      <option value="cancelled">Отменённые (cancelled)</option>
+    </select>
+
+    <button id="exportExcelBtn" class="btn-excel">Экспорт в Excel (.xlsx)</button>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Номер</th>
+        <th>Дата</th>
+        <th>Клиент</th>
+        <th>Статус</th>
+        <th>Позиций</th>
+        <th>Сумма</th>
+        <th>Документы</th>
+      </tr>
+    </thead>
+    <tbody id="ordersBody"></tbody>
+  </table>
+
+  <script>
+    const statusMap = { new: 'Новый', paid: 'Оплачен', cancelled: 'Отменён' };
+    const statusFilter = document.getElementById('statusFilter');
+    const ordersBody = document.getElementById('ordersBody');
+    const exportExcelBtn = document.getElementById('exportExcelBtn');
+
+    async function loadOrders() {
+      const status = statusFilter.value;
+      const url = status ? `/api/orders?status=${encodeURIComponent(status)}` : '/api/orders';
+      const res = await fetch(url);
+      const orders = await res.json();
+
+      ordersBody.innerHTML = orders.map(order => {
+        const total = order.items.reduce((sum, item) => sum + item.qty * item.price, 0);
+        return `
+          <tr>
+            <td><strong>${order.number}</strong></td>
+            <td>${order.date}</td>
+            <td>${order.customer.name}</td>
+            <td>${statusMap[order.status] || order.status}</td>
+            <td>${order.items.length}</td>
+            <td>${total.toLocaleString('ru-RU')} ₽</td>
+            <td class="actions">
+              <a class="btn-link btn-primary" href="/api/orders/${order.id}/pdf" target="_blank">Открыть PDF</a>
+              <a class="btn-link" href="/api/orders/${order.id}/pdf?download=1">Скачать PDF</a>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    statusFilter.addEventListener('change', loadOrders);
+
+    exportExcelBtn.addEventListener('click', () => {
+      const status = statusFilter.value;
+      const url = status ? `/api/orders/export/xlsx?status=${encodeURIComponent(status)}` : '/api/orders/export/xlsx';
+      window.location.href = url;
+    });
+
+    loadOrders();
+  </script>
+</body>
+</html>
